@@ -1,0 +1,42 @@
+version: "3.8"
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: stock_forecast/docker/Dockerfile
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+    volumes:
+      - ../../stock_forecast/data:/app/data
+      - ../../stock_forecast/models:/app/models
+      - ../../stock_forecast/reports:/app/reports
+    environment:
+      - STOCK_FORECAST__DEPLOYMENT__API_PORT=8080
+      - STOCK_FORECAST__PROJECT__LOG_LEVEL=INFO
+    command: ["--data", "/app/data/raw/AAPL_dataset.csv", "--train", "--ensemble", "--serve", "--port", "8080"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Prometheus for monitoring
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    profiles: ["monitoring"]
+
+  # Grafana for dashboards
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    profiles: ["monitoring"]
